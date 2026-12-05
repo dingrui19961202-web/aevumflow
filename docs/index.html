@@ -1,0 +1,680 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AevumFlow — Gasless tUSD8 Payment Rails on QDay Aevum</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.5/ethers.umd.min.js" crossorigin="anonymous"></script>
+  <style>
+    :root {
+      --bg: #070b14;
+      --surface: #0f172a;
+      --surface-2: #162036;
+      --border: #24324d;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: radial-gradient(circle at top right, #122244 0%, var(--bg) 52%);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .wrap { max-width: 1100px; margin: 0 auto; padding: 24px 18px 64px; }
+    header {
+      display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between;
+      padding: 16px 20px; background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(10px);
+      border: 1px solid var(--border); border-radius: 16px; margin-bottom: 22px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      width: 38px; height: 38px; border-radius: 10px;
+      background: linear-gradient(135deg, #38bdf8, #6366f1);
+      display: grid; place-items: center; font-weight: 800; color: #050a14; font-size: 18px;
+    }
+    h1 { margin: 0; font-size: 19px; letter-spacing: -0.02em; }
+    .sub { font-size: 12px; color: var(--muted); }
+    .btn {
+      background: linear-gradient(135deg, #0ea5e9, #3b82f6);
+      color: #fff; border: none; border-radius: 10px; padding: 10px 16px;
+      font-weight: 600; font-size: 13px; cursor: pointer; transition: opacity .15s, transform .1s;
+    }
+    .btn:hover { opacity: 0.92; }
+    .btn:active { transform: translateY(1px); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-ghost {
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+    }
+    .btn-green { background: linear-gradient(135deg, #16a34a, #22c55e); }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px;
+    }
+    .kpi-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+    .kpi-val { font-size: 22px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
+      font-size: 12px; font-weight: 600; background: rgba(56, 189, 248, 0.14); color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    .pill.ok { background: rgba(34, 197, 94, 0.14); color: var(--accent-2); border-color: rgba(34, 197, 94, 0.35); }
+    .pill.warn { background: rgba(245, 158, 11, 0.14); color: var(--warn); border-color: rgba(245, 158, 11, 0.35); }
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    .tab {
+      padding: 10px 16px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--muted); font-weight: 600; font-size: 13px; cursor: pointer;
+    }
+    .tab.active { background: var(--surface-2); color: #fff; border-color: var(--accent); }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-bottom: 14px; }
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; font-weight: 600; }
+    input, textarea, select {
+      width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border);
+      border-radius: 9px; padding: 10px 12px; font-size: 13px; font-family: inherit;
+    }
+    input:focus, textarea:focus { outline: none; border-color: var(--accent); }
+    .log-box {
+      background: #050811; border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px 14px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px;
+      max-height: 240px; overflow-y: auto; white-space: pre-wrap; color: #cbd5e1;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; font-size: 12px; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+    .hint { font-size: 12px; color: var(--muted); margin-top: 8px; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="logo">AF</div>
+      <div>
+        <h1>AevumFlow <span class="pill" style="margin-left:6px;">QDay Aevum · Chain 44005</span></h1>
+        <div class="sub">Gasless EIP-3009 tUSD8 Split-Invoices · Per-Second Streaming Payroll · HTTP 402 AI-API Metering</div>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-ghost" id="btnSwitchNet">Add / Switch Aevum 44005</button>
+      <button class="btn" id="btnConnect">Connect Wallet</button>
+    </div>
+  </header>
+
+  <div class="grid-3">
+    <div class="card">
+      <div class="kpi-label">Network &amp; Setup Status</div>
+      <div class="kpi-val" id="kpiNet" style="font-size:16px;">Not Connected</div>
+      <div class="hint" id="kpiAddr">Connect MetaMask / Rabby or inspect live read-only telemetry below.</div>
+    </div>
+    <div class="card">
+      <div class="kpi-label">Wallet tUSD8 / tQDAY</div>
+      <div class="kpi-val" id="kpiBal">—</div>
+      <div class="hint">Need test tokens? <a href="https://faucet.qday.info/en" target="_blank">QDay Aevum Faucet</a></div>
+    </div>
+    <div class="card">
+      <div class="kpi-label">On-Chain Protocol Volume</div>
+      <div class="kpi-val" id="kpiVol">Loading...</div>
+      <div class="hint" id="kpiRouterLink">Router: configuring...</div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom: 18px;">
+    <div class="form-grid" style="margin-bottom:0;">
+      <div>
+        <label>AevumFlowRouter Contract (Aevum Testnet 44005)</label>
+        <input id="cfgRouter" value="0x0000000000000000000000000000000000000000" />
+      </div>
+      <div>
+        <label>Gasless EIP-3009 Relayer Endpoint (Optional)</label>
+        <input id="cfgRelayer" value="https://aevumflow-relayer.tablesnap-studio.workers.dev" />
+      </div>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="invoice">1. Split-Invoice Checkout</button>
+    <button class="tab" data-tab="stream">2. Per-Second tUSD8 Stream</button>
+    <button class="tab" data-tab="x402">3. HTTP 402 Gasless API</button>
+    <button class="tab" data-tab="feed">4. On-Chain Activity Feed (Chunked)</button>
+  </div>
+
+  <!-- TAB 1: SPLIT INVOICE -->
+  <section class="card panel active" id="tab-invoice">
+    <h2 style="margin-top:0;font-size:16px;">Programmable Multi-Recipient Split-Invoice (Standard or Gasless EIP-3009)</h2>
+    <div class="form-grid">
+      <div>
+        <label>Invoice Reference ID (hashed to bytes32)</label>
+        <input id="invRef" value="INV-AEVUM-2026-001" />
+      </div>
+      <div>
+        <label>Total Amount (tUSD8)</label>
+        <input id="invAmt" value="0.50" />
+      </div>
+      <div>
+        <label>Memo</label>
+        <input id="invMemo" value="QDay SaaS License + 20% Partner Split" />
+      </div>
+    </div>
+    <div class="form-grid">
+      <div>
+        <label>Recipient 1 (80% / 8000 bps)</label>
+        <input id="invR1" placeholder="0x... (defaults to connected wallet)" />
+      </div>
+      <div>
+        <label>Recipient 2 (20% / 2000 bps)</label>
+        <input id="invR2" value="0x000000000000000000000000000000000000dEaD" />
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn" id="btnCreateInv">Create Split-Invoice</button>
+      <button class="btn btn-green" id="btnPayInvGasless">Sign &amp; Pay Gasless (EIP-3009)</button>
+      <button class="btn btn-ghost" id="btnPayInvStd">Approve &amp; Pay (Standard ERC-20)</button>
+    </div>
+    <p class="hint">In gasless mode, the payer signs one EIP-712 <code>ReceiveWithAuthorization</code> message bound deterministically to <code>invoiceAuthNonce(invoiceId)</code> and needs 0 tQDAY.</p>
+  </section>
+
+  <!-- TAB 2: STREAMING PAYROLL -->
+  <section class="card panel" id="tab-stream">
+    <h2 style="margin-top:0;font-size:16px;">Per-Second tUSD8 Streaming Payroll / Subscriptions</h2>
+    <div class="form-grid">
+      <div>
+        <label>Recipient Address</label>
+        <input id="stRecipient" placeholder="0x... (defaults to connected wallet)" />
+      </div>
+      <div>
+        <label>Deposit (tUSD8)</label>
+        <input id="stDeposit" value="0.30" />
+      </div>
+      <div>
+        <label>Duration (seconds)</label>
+        <input id="stDuration" value="180" />
+      </div>
+    </div>
+    <div class="btn-row" style="margin-bottom:14px;">
+      <button class="btn btn-green" id="btnCreateStreamGasless">Create Stream Gasless (EIP-3009)</button>
+      <button class="btn btn-ghost" id="btnCreateStreamStd">Approve &amp; Create Stream</button>
+    </div>
+    <hr style="border:none;border-top:1px solid var(--border);margin:16px 0;" />
+    <div class="form-grid">
+      <div>
+        <label>Inspect / Manage Stream ID</label>
+        <input id="stId" value="1" />
+      </div>
+      <div>
+        <label>Live Claimable Balance</label>
+        <input id="stClaimable" readonly value="Click Check Stream" />
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-ghost" id="btnCheckStream">Check Stream</button>
+      <button class="btn" id="btnWithdrawStream">Withdraw Claimable</button>
+      <button class="btn btn-ghost" id="btnCancelStream">Cancel Stream (Pro-Rata Refund)</button>
+    </div>
+  </section>
+
+  <!-- TAB 3: HTTP 402 METERED API -->
+  <section class="card panel" id="tab-x402">
+    <h2 style="margin-top:0;font-size:16px;">HTTP 402 Pay-Per-Call Metered AI Endpoint (0.05 tUSD8, Gasless)</h2>
+    <p class="hint" style="margin-top:0;">Step 1 calls the metered API without payment and receives a live <code>HTTP 402 Payment Required</code> challenge. Step 2 signs an anti-tamper EIP-3009 authorization bound to <code>(orderId, recipient, amount)</code>, settles on Aevum Testnet, and unlocks the protected response.</p>
+    <div class="form-grid">
+      <div>
+        <label>API Query Topic</label>
+        <input id="x402Topic" value="QDay Aevum Post-Quantum Settlement Throughput" />
+      </div>
+      <div>
+        <label>Challenge Status</label>
+        <input id="x402Status" readonly value="Ready — click Step 1" />
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-ghost" id="btn402Challenge">Step 1: Request API (Expect HTTP 402)</button>
+      <button class="btn btn-green" id="btn402Pay" disabled>Step 2: Sign EIP-3009 &amp; Unlock Response</button>
+    </div>
+    <div class="log-box" id="x402Out" style="margin-top:12px;">Waiting for HTTP 402 request...</div>
+  </section>
+
+  <!-- TAB 4: CHUNKED ON-CHAIN FEED -->
+  <section class="card panel" id="tab-feed">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <div>
+        <h2 style="margin:0;font-size:16px;">Live On-Chain Receipts &amp; Activity Feed</h2>
+        <div class="hint" style="margin:2px 0 0;">Queries Aevum RPC via <code>getLogsChunked</code> (&le;1,000 blocks/call) to stay compliant with Aevum RPC limits.</div>
+      </div>
+      <button class="btn btn-ghost" id="btnRefreshFeed">Refresh Feed</button>
+    </div>
+    <div style="overflow-x:auto;">
+      <table>
+        <thead>
+          <tr><th>Type</th><th>Block</th><th>Actor / Details</th><th>Amount</th><th>Explorer Proof</th></tr>
+        </thead>
+        <tbody id="feedBody">
+          <tr><td colspan="5" class="hint">Click Refresh Feed to scan recent Aevum blocks.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="card" style="margin-top:18px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <div class="kpi-label">Execution Console</div>
+      <button class="btn btn-ghost" style="padding:4px 10px;font-size:11px;" onclick="document.getElementById('log').textContent=''">Clear</button>
+    </div>
+    <div class="log-box" id="log">AevumFlow initialized for QDay Aevum Testnet (Chain ID 44005, Shanghai EVM, tUSD8 = 0x456569838f1d43009A91ebA4263147Afd7233483).</div>
+  </div>
+</div>
+
+<script>
+const AEVUM = {
+  chainId: 44005,
+  chainIdHex: "0xabe5",
+  name: "QDay Aevum Testnet",
+  rpc: "https://rpc-test.qday.info",
+  explorer: "https://explorer-test.qday.info",
+  tUSD8: "0x456569838f1d43009A91ebA4263147Afd7233483",
+  maxLogRange: 1000
+};
+
+const ERC20_ABI = [
+  "function balanceOf(address) view returns (uint256)",
+  "function approve(address,uint256) returns (bool)",
+  "function allowance(address,address) view returns (uint256)"
+];
+
+const ROUTER_ABI = [
+  "function totalInvoicesPaid() view returns (uint256)",
+  "function totalDirectPayments() view returns (uint256)",
+  "function totalVolumeSettled() view returns (uint256)",
+  "function nextStreamId() view returns (uint256)",
+  "function createInvoice(bytes32,uint256,uint64,address[],uint16[],string)",
+  "function payInvoice(bytes32)",
+  "function payInvoiceWithAuthorization(bytes32,address,uint256,uint256,uint8,bytes32,bytes32)",
+  "function invoiceAuthNonce(bytes32) view returns (bytes32)",
+  "function payDirectWithAuthorization(bytes32,address,address,uint256,uint256,uint256,uint8,bytes32,bytes32,string)",
+  "function directAuthNonce(bytes32,address,uint256) view returns (bytes32)",
+  "function createStream(address,uint256,uint64,uint64,bool) returns (uint256)",
+  "function createStreamWithAuthorization(address,address,uint256,uint64,uint64,bool,bytes32,uint256,uint256,uint8,bytes32,bytes32) returns (uint256)",
+  "function streamAuthNonce(address,uint256,uint64,uint64,bool,bytes32) view returns (bytes32)",
+  "function getStream(uint256) view returns ((address sender,address recipient,uint256 deposit,uint256 withdrawn,uint64 startTime,uint64 stopTime,bool cancelable,bool canceled))",
+  "function claimableAmount(uint256) view returns (uint256)",
+  "function withdrawFromStream(uint256) returns (uint256)",
+  "function cancelStream(uint256) returns (uint256,uint256)",
+  "event InvoicePaid(bytes32 indexed invoiceId, address indexed payer, uint256 amount, bool gasless)",
+  "event DirectPaid(bytes32 indexed orderId, address indexed payer, address indexed recipient, uint256 amount, bool gasless, string resource)",
+  "event StreamCreated(uint256 indexed streamId, address indexed sender, address indexed recipient, uint256 deposit, uint64 startTime, uint64 stopTime, bool cancelable, bool gasless)",
+  "event StreamWithdrawn(uint256 indexed streamId, address indexed recipient, uint256 amount)"
+];
+
+const RECEIVE_TYPES = {
+  ReceiveWithAuthorization: [
+    { name: "from", type: "address" },
+    { name: "to", type: "address" },
+    { name: "value", type: "uint256" },
+    { name: "validAfter", type: "uint256" },
+    { name: "validBefore", type: "uint256" },
+    { name: "nonce", type: "bytes32" }
+  ]
+};
+
+const readProvider = new ethers.JsonRpcProvider(AEVUM.rpc, AEVUM.chainId);
+let browserProvider = null;
+let signer = null;
+let userAddr = null;
+let pending402 = null;
+
+function log(msg) {
+  const el = document.getElementById("log");
+  el.textContent += `\n[${new Date().toLocaleTimeString()}] ${msg}`;
+  el.scrollTop = el.scrollHeight;
+}
+function routerAddr() { return document.getElementById("cfgRouter").value.trim(); }
+function relayerUrl() { return document.getElementById("cfgRelayer").value.trim().replace(/\/$/, ""); }
+function fmt6(v) { return Number(ethers.formatUnits(v, 6)).toFixed(4); }
+
+document.querySelectorAll(".tab").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
+    document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+  });
+});
+
+async function refreshGlobalKpis() {
+  const rAddr = routerAddr();
+  if (!ethers.isAddress(rAddr) || rAddr === ethers.ZeroAddress) {
+    document.getElementById("kpiVol").textContent = "Awaiting Deploy";
+    document.getElementById("kpiRouterLink").textContent = "Set deployed AevumFlowRouter address above.";
+    return;
+  }
+  try {
+    const r = new ethers.Contract(rAddr, ROUTER_ABI, readProvider);
+    const [vol, invN, dirN, nextSt] = await Promise.all([
+      r.totalVolumeSettled(), r.totalInvoicesPaid(), r.totalDirectPayments(), r.nextStreamId()
+    ]);
+    document.getElementById("kpiVol").textContent = `${fmt6(vol)} tUSD8`;
+    document.getElementById("kpiRouterLink").innerHTML =
+      `${invN} invoices · ${dirN} 402 calls · ${Number(nextSt) - 1} streams · <a target="_blank" href="${AEVUM.explorer}/address/${rAddr}">Explorer ↗</a>`;
+  } catch (e) {
+    log("KPI fetch warning: " + e.message);
+  }
+}
+
+async function refreshWallet() {
+  if (!userAddr) return;
+  try {
+    const [qBal, uBal, net] = await Promise.all([
+      readProvider.getBalance(userAddr),
+      new ethers.Contract(AEVUM.tUSD8, ERC20_ABI, readProvider).balanceOf(userAddr),
+      browserProvider.getNetwork()
+    ]);
+    const ok = Number(net.chainId) === AEVUM.chainId;
+    document.getElementById("kpiNet").innerHTML = ok
+      ? `<span class="pill ok">Connected · Aevum 44005</span>`
+      : `<span class="pill warn">Wrong Network (${net.chainId})</span>`;
+    document.getElementById("kpiAddr").textContent = userAddr;
+    document.getElementById("kpiBal").textContent = `${fmt6(uBal)} tUSD8 · ${Number(ethers.formatEther(qBal)).toFixed(4)} tQDAY`;
+  } catch (e) { log("Wallet refresh error: " + e.message); }
+}
+
+document.getElementById("btnSwitchNet").onclick = async () => {
+  if (!window.ethereum) return alert("Install MetaMask or Rabby wallet first.");
+  try {
+    await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: AEVUM.chainIdHex }] });
+  } catch (err) {
+    if (err.code === 4902) {
+      await window.ethereum.request({
+        method: "wallet_addEthereumChain",
+        params: [{
+          chainId: AEVUM.chainIdHex,
+          chainName: AEVUM.name,
+          nativeCurrency: { name: "Test QDAY", symbol: "tQDAY", decimals: 18 },
+          rpcUrls: [AEVUM.rpc],
+          blockExplorerUrls: [AEVUM.explorer]
+        }]
+      });
+    } else { log("Network switch error: " + err.message); }
+  }
+  await refreshWallet();
+};
+
+document.getElementById("btnConnect").onclick = async () => {
+  if (!window.ethereum) return alert("Install MetaMask or Rabby wallet first.");
+  browserProvider = new ethers.BrowserProvider(window.ethereum);
+  await browserProvider.send("eth_requestAccounts", []);
+  signer = await browserProvider.getSigner();
+  userAddr = await signer.getAddress();
+  document.getElementById("btnConnect").textContent = userAddr.slice(0, 6) + "..." + userAddr.slice(-4);
+  if (!document.getElementById("invR1").value) document.getElementById("invR1").value = userAddr;
+  if (!document.getElementById("stRecipient").value) document.getElementById("stRecipient").value = userAddr;
+  log("Connected wallet: " + userAddr);
+  await refreshWallet();
+  await refreshGlobalKpis();
+};
+
+async function sign3009(to, value, validAfter, validBefore, nonce) {
+  const domain = { name: "tUSD8", version: "2", chainId: AEVUM.chainId, verifyingContract: AEVUM.tUSD8 };
+  const sigHex = await signer.signTypedData(domain, RECEIVE_TYPES, {
+    from: userAddr, to, value, validAfter, validBefore, nonce
+  });
+  return ethers.Signature.from(sigHex);
+}
+
+// 1. Split-Invoice actions
+document.getElementById("btnCreateInv").onclick = async () => {
+  if (!signer) return alert("Connect wallet first.");
+  try {
+    const r = new ethers.Contract(routerAddr(), ROUTER_ABI, signer);
+    const invId = ethers.id(document.getElementById("invRef").value.trim());
+    const amt = ethers.parseUnits(document.getElementById("invAmt").value.trim(), 6);
+    const r1 = document.getElementById("invR1").value.trim() || userAddr;
+    const r2 = document.getElementById("invR2").value.trim();
+    const exp = Math.floor(Date.now() / 1000) + 3600;
+    const tx = await r.createInvoice(invId, amt, exp, [r1, r2], [8000, 2000], document.getElementById("invMemo").value);
+    log(`Submitted createInvoice tx: ${AEVUM.explorer}/tx/${tx.hash}`);
+    await tx.wait();
+    log("Invoice created & confirmed on Aevum!");
+  } catch (e) { log("createInvoice error: " + (e.shortMessage || e.message)); }
+};
+
+document.getElementById("btnPayInvGasless").onclick = async () => {
+  if (!signer) return alert("Connect wallet first.");
+  try {
+    const rAddr = routerAddr();
+    const rRead = new ethers.Contract(rAddr, ROUTER_ABI, readProvider);
+    const invId = ethers.id(document.getElementById("invRef").value.trim());
+    const amt = ethers.parseUnits(document.getElementById("invAmt").value.trim(), 6);
+    const validAfter = 0;
+    const validBefore = Math.floor(Date.now() / 1000) + 600;
+    const nonce = await rRead.invoiceAuthNonce(invId);
+    log("Requesting EIP-3009 signature (0 gas)...");
+    const sig = await sign3009(rAddr, amt, validAfter, validBefore, nonce);
+    // Try relayer first; fallback to direct self-relay if relayer not configured
+    try {
+      const resp = await fetch(`${relayerUrl()}/api/v1/relay/invoice`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ invoiceId: invId, from: userAddr, validAfter, validBefore, v: sig.v, r: sig.r, s: sig.s })
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.error || "Relayer error");
+      log(`GASLESS Relay Confirmed! Tx: ${AEVUM.explorer}/tx/${data.txHash}`);
+    } catch (relayErr) {
+      log(`Relayer fallback (${relayErr.message}) — submitting EIP-3009 tx from wallet...`);
+      const r = new ethers.Contract(rAddr, ROUTER_ABI, signer);
+      const tx = await r.payInvoiceWithAuthorization(invId, userAddr, validAfter, validBefore, sig.v, sig.r, sig.s);
+      await tx.wait();
+      log(`EIP-3009 Split-Invoice Settled! Tx: ${AEVUM.explorer}/tx/${tx.hash}`);
+    }
+    await refreshWallet(); await refreshGlobalKpis();
+  } catch (e) { log("Gasless invoice error: " + (e.shortMessage || e.message)); }
+};
+
+document.getElementById("btnPayInvStd").onclick = async () => {
+  if (!signer) return alert("Connect wallet first.");
+  try {
+    const rAddr = routerAddr();
+    const invId = ethers.id(document.getElementById("invRef").value.trim());
+    const amt = ethers.parseUnits(document.getElementById("invAmt").value.trim(), 6);
+    const tok = new ethers.Contract(AEVUM.tUSD8, ERC20_ABI, signer);
+    const txA = await tok.approve(rAddr, amt);
+    await txA.wait();
+    const r = new ethers.Contract(rAddr, ROUTER_ABI, signer);
+    const tx = await r.payInvoice(invId);
+    await tx.wait();
+    log(`Standard Split-Invoice Paid! Tx: ${AEVUM.explorer}/tx/${tx.hash}`);
+    await refreshWallet(); await refreshGlobalKpis();
+  } catch (e) { log("Standard pay error: " + (e.shortMessage || e.message)); }
+};
+
+// 2. Streaming Payroll actions
+document.getElementById("btnCreateStreamGasless").onclick = async () => {
+  if (!signer) return alert("Connect wallet first.");
+  try {
+    const rAddr = routerAddr();
+    const rRead = new ethers.Contract(rAddr, ROUTER_ABI, readProvider);
+    const recipient = document.getElementById("stRecipient").value.trim() || userAddr;
+    const deposit = ethers.parseUnits(document.getElementById("stDeposit").value.trim(), 6);
+    const dur = Number(document.getElementById("stDuration").value.trim());
+    const startTime = Math.floor(Date.now() / 1000);
+    const stopTime = startTime + dur;
+    const salt = ethers.hexlify(ethers.randomBytes(32));
+    const validAfter = 0, validBefore = startTime + 600;
+    const nonce = await rRead.streamAuthNonce(recipient, deposit, startTime, stopTime, true, salt);
+    const sig = await sign3009(rAddr, deposit, validAfter, validBefore, nonce);
+    const r = new ethers.Contract(rAddr, ROUTER_ABI, signer);
+    const tx = await r.createStreamWithAuthorization(
+      userAddr, recipient, deposit, startTime, stopTime, true, salt, validAfter, validBefore, sig.v, sig.r, sig.s
+    );
+    await tx.wait();
+    const newId = Number(await rRead.nextStreamId()) - 1;
+    document.getElementById("stId").value = String(newId);
+    log(`Gasless Stream #${newId} Created! Tx: ${AEVUM.explorer}/tx/${tx.hash}`);
+    await refreshWallet(); await refreshGlobalKpis();
+  } catch (e) { log("Create stream error: " + (e.shortMessage || e.message)); }
+};
+
+document.getElementById("btnCreateStreamStd").onclick = async () => {
+  if (!signer) return alert("Connect wallet first.");
+  try {
+    const rAddr = routerAddr();
+    const recipient = document.getElementById("stRecipient").value.trim() || userAddr;
+    const deposit = ethers.parseUnits(document.getElementById("stDeposit").value.trim(), 6);
+    const dur = Number(document.getElementById("stDuration").value.trim());
+    const startTime = Math.floor(Date.now() / 1000);
+    const tok = new ethers.Contract(AEVUM.tUSD8, ERC20_ABI, signer);
+    await (await tok.approve(rAddr, deposit)).wait();
+    const r = new ethers.Contract(rAddr, ROUTER_ABI, signer);
+    const tx = await r.createStream(recipient, deposit, startTime, startTime + dur, true);
+    await tx.wait();
+    log(`Stream Created! Tx: ${AEVUM.explorer}/tx/${tx.hash}`);
+    await refreshWallet(); await refreshGlobalKpis();
+  } catch (e) { log("Standard stream error: " + (e.shortMessage || e.message)); }
+};
+
+document.getElementById("btnCheckStream").onclick = async () => {
+  try {
+    const r = new ethers.Contract(routerAddr(), ROUTER_ABI, readProvider);
+    const id = BigInt(document.getElementById("stId").value);
+    const [st, claim] = await Promise.all([r.getStream(id), r.claimableAmount(id)]);
+    document.getElementById("stClaimable").value = `${fmt6(claim)} tUSD8 claimable (withdrawn ${fmt6(st.withdrawn)} / ${fmt6(st.deposit)} tUSD8)`;
+  } catch (e) { log("Check stream error: " + (e.shortMessage || e.message)); }
+};
+
+document.getElementById("btnWithdrawStream").onclick = async () => {
+  if (!signer) return alert("Connect wallet first.");
+  try {
+    const r = new ethers.Contract(routerAddr(), ROUTER_ABI, signer);
+    const tx = await r.withdrawFromStream(BigInt(document.getElementById("stId").value));
+    await tx.wait();
+    log(`Stream Withdrawn! Tx: ${AEVUM.explorer}/tx/${tx.hash}`);
+    await refreshWallet(); await refreshGlobalKpis();
+  } catch (e) { log("Withdraw error: " + (e.shortMessage || e.message)); }
+};
+
+document.getElementById("btnCancelStream").onclick = async () => {
+  if (!signer) return alert("Connect wallet first.");
+  try {
+    const r = new ethers.Contract(routerAddr(), ROUTER_ABI, signer);
+    const tx = await r.cancelStream(BigInt(document.getElementById("stId").value));
+    await tx.wait();
+    log(`Stream Canceled & Pro-Rata Refunded! Tx: ${AEVUM.explorer}/tx/${tx.hash}`);
+    await refreshWallet(); await refreshGlobalKpis();
+  } catch (e) { log("Cancel stream error: " + (e.shortMessage || e.message)); }
+};
+
+// 3. HTTP 402 Demo
+document.getElementById("btn402Challenge").onclick = async () => {
+  const topic = encodeURIComponent(document.getElementById("x402Topic").value.trim());
+  try {
+    const resp = await fetch(`${relayerUrl()}/api/v1/ai-insight?topic=${topic}`);
+    const body = await resp.json();
+    document.getElementById("x402Status").value = `HTTP ${resp.status} — ${body.payment?.amountHuman || "0.05 tUSD8"} required`;
+    document.getElementById("x402Out").textContent = JSON.stringify(body, null, 2);
+    if (resp.status === 402 && body.payment) {
+      pending402 = body.payment;
+      document.getElementById("btn402Pay").disabled = false;
+      log(`Received live HTTP 402 challenge: orderId=${pending402.orderId.slice(0, 14)}...`);
+    }
+  } catch (e) {
+    document.getElementById("x402Out").textContent = "Relayer call error: " + e.message;
+  }
+};
+
+document.getElementById("btn402Pay").onclick = async () => {
+  if (!signer || !pending402) return alert("Connect wallet & request HTTP 402 challenge first.");
+  try {
+    const rRead = new ethers.Contract(pending402.router, ROUTER_ABI, readProvider);
+    const nonce = await rRead.directAuthNonce(pending402.orderId, pending402.recipient, BigInt(pending402.amount));
+    log("Signing gasless HTTP 402 EIP-3009 authorization...");
+    const sig = await sign3009(pending402.router, BigInt(pending402.amount), pending402.validAfter, pending402.validBefore, nonce);
+    const resp = await fetch(`${relayerUrl()}/api/v1/relay/direct`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        orderId: pending402.orderId,
+        from: userAddr,
+        recipient: pending402.recipient,
+        amount: pending402.amount,
+        validAfter: pending402.validAfter,
+        validBefore: pending402.validBefore,
+        v: sig.v, r: sig.r, s: sig.s,
+        resource: pending402.resource,
+        topic: document.getElementById("x402Topic").value.trim()
+      })
+    });
+    const data = await resp.json();
+    document.getElementById("x402Status").value = resp.ok ? `HTTP 200 UNLOCKED · Paid on Aevum` : `Error ${resp.status}`;
+    document.getElementById("x402Out").textContent = JSON.stringify(data, null, 2);
+    if (data.txHash) log(`HTTP 402 Settled & Unlocked! Tx: ${AEVUM.explorer}/tx/${data.txHash}`);
+    await refreshWallet(); await refreshGlobalKpis();
+  } catch (e) { log("HTTP 402 pay error: " + (e.shortMessage || e.message)); }
+};
+
+// 4. Chunked Log Feed (<=1000 blocks/call)
+async function getLogsChunked(address, fromBlock, toBlock) {
+  const all = [];
+  for (let start = fromBlock; start <= toBlock; start += AEVUM.maxLogRange) {
+    const stop = Math.min(start + AEVUM.maxLogRange - 1, toBlock);
+    const chunk = await readProvider.getLogs({ address, fromBlock: start, toBlock: stop });
+    all.push(...chunk);
+  }
+  return all;
+}
+
+document.getElementById("btnRefreshFeed").onclick = async () => {
+  const rAddr = routerAddr();
+  if (!ethers.isAddress(rAddr) || rAddr === ethers.ZeroAddress) return;
+  const tbody = document.getElementById("feedBody");
+  tbody.innerHTML = `<tr><td colspan="5" class="hint">Scanning last 3,000 blocks in 1,000-block chunks...</td></tr>`;
+  try {
+    const latest = await readProvider.getBlockNumber();
+    const from = Math.max(0, latest - 2999);
+    const logs = await getLogsChunked(rAddr, from, latest);
+    const iface = new ethers.Interface(ROUTER_ABI);
+    const rows = [];
+    for (const lg of logs.reverse()) {
+      try {
+        const p = iface.parseLog(lg);
+        if (!p) continue;
+        let amt = "—", detail = "";
+        if (p.name === "InvoicePaid") { amt = fmt6(p.args.amount) + " tUSD8"; detail = `Payer ${p.args.payer.slice(0,10)}... (${p.args.gasless ? "EIP-3009 Gasless" : "Standard"})`; }
+        else if (p.name === "DirectPaid") { amt = fmt6(p.args.amount) + " tUSD8"; detail = `402 ${p.args.resource} · ${p.args.payer.slice(0,10)}...`; }
+        else if (p.name === "StreamCreated") { amt = fmt6(p.args.deposit) + " tUSD8"; detail = `Stream #${p.args.streamId} -> ${p.args.recipient.slice(0,10)}...`; }
+        else if (p.name === "StreamWithdrawn") { amt = fmt6(p.args.amount) + " tUSD8"; detail = `Stream #${p.args.streamId} claim`; }
+        else continue;
+        rows.push(`<tr>
+          <td><span class="pill ok">${p.name}</span></td>
+          <td class="mono">${lg.blockNumber}</td>
+          <td class="mono">${detail}</td>
+          <td class="mono">${amt}</td>
+          <td><a target="_blank" href="${AEVUM.explorer}/tx/${lg.transactionHash}">${lg.transactionHash.slice(0,12)}... ↗</a></td>
+        </tr>`);
+      } catch {}
+    }
+    tbody.innerHTML = rows.length ? rows.join("") : `<tr><td colspan="5" class="hint">No settlement events in blocks ${from}–${latest} yet.</td></tr>`;
+  } catch (e) {
+    tbody.innerHTML = `<tr><td colspan="5" class="hint">Scan error: ${e.message}</td></tr>`;
+  }
+};
+
+// Auto-load config if deployed JSON exists alongside index.html
+fetch("./deployment.json").then(r => r.ok ? r.json() : null).then(d => {
+  if (d && d.router) {
+    document.getElementById("cfgRouter").value = d.router;
+    refreshGlobalKpis();
+  }
+}).catch(() => refreshGlobalKpis());
+</script>
+</body>
+</html>

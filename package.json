@@ -1,0 +1,24 @@
+{
+  "name": "aevumflow",
+  "version": "1.0.0",
+  "description": "Gasless EIP-3009 tUSD8 Split-Invoices, Per-Second Streaming Payroll & HTTP 402 AI-API Metering on QDay Aevum Testnet",
+  "license": "MIT",
+  "scripts": {
+    "compile": "hardhat compile",
+    "test": "hardhat test",
+    "check:opcodes": "node scripts/check-shanghai-opcodes.js",
+    "deploy:aevum": "hardhat run scripts/deploy.js --network aevum",
+    "demo:aevum": "hardhat run scripts/demo-onchain.js --network aevum"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-chai-matchers": "^2.0.8",
+    "@nomicfoundation/hardhat-ethers": "^3.0.8",
+    "@nomicfoundation/hardhat-network-helpers": "^1.0.12",
+    "chai": "^4.5.0",
+    "ethers": "^6.13.5",
+    "hardhat": "^2.22.18"
+  },
+  "dependencies": {
+    "@openzeppelin/contracts": "5.0.2"
+  }
+}
