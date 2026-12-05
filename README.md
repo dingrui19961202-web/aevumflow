@@ -44,8 +44,8 @@ flowchart LR
 
 - **Network**: QDay Aevum Testnet (`Chain ID 44005`, RPC `https://rpc-test.qday.info`)
 - **Stablecoin (`tUSD8`)**: [`0x456569838f1d43009A91ebA4263147Afd7233483`](https://explorer-test.qday.info/address/0x456569838f1d43009A91ebA4263147Afd7233483)
-- **Live Web dApp**: `https://tablesnap-studio.github.io/aevumflow/`
-- **Live HTTP 402 & Gasless Relayer**: `https://aevumflow-relayer.tablesnap-studio.workers.dev`
+- **Live Web dApp**: `https://dingrui19961202-web.github.io/aevumflow/`
+- **Live HTTP 402 & Gasless Relayer**: `https://aevumflow-relayer.tablesnap-studio.workers.dev` (`/health` & `/api/v1/ai-insight` verified live on Aevum block 4,921,414+)
 - **Deployed `AevumFlowRouter`**: *Pending initial testnet faucet funding (`deployments/aevum.json` will be updated upon live deploy)*
 
 ---
